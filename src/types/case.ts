@@ -1,5 +1,5 @@
-export type CaseStatus = "ABERTO" | "EM_ANDAMENTO" | "RESOLVIDO" | "CANCELADO" 
-| "DUPLICADO" | "DESCONHECIDO" | "RESOLVIDO" ;
+export type CaseStatus = "ABERTO" | "EM_ANDAMENTO" | "RESOLVIDO" | "CANCELADO"
+  | "DUPLICADO" | "DESCONHECIDO";
 
 export type CaseSituation = "Ferido" | "Perdido" | "Abandonado" | "Maus tratos";
 

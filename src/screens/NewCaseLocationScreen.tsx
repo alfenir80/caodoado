@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator
+  View, Text, StyleSheet, Alert, ActivityIndicator
 } from "react-native";
 import MapView, { Marker, Region } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,13 +9,13 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/AppNavigator";
 import { useAppStore } from "../store/AppStore";
 import { Button } from  "../components/UI";
-import { colors, typography, spacing, borderRadius, shadows, zIndex } from "./themes";
+import { colors, typography, spacing, borderRadius, zIndex } from "./themes";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NewCaseLocation">;
 
 const DELTA = { latitudeDelta: 0.01, longitudeDelta: 0.01 };
 
-export default function NewCaseLocationScreen({ navigation, route }: Props) {
+export default function NewCaseLocationScreen({ navigation }: Props) {
   const { state, dispatch } = useAppStore();
   const [loadingGPS, setLoadingGPS] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -125,7 +125,7 @@ export default function NewCaseLocationScreen({ navigation, route }: Props) {
           <Text style={styles.title}>Onde ocorreu?</Text>
         </View>
         <Text style={styles.subtitle}>
-          Arraste o marcador para a localização exata ou toque no mapa para posicioná-lo.
+          Toque no mapa para posicionar o marcador ou arraste-o para a localização exata.
         </Text>
 
         <View style={styles.mapWrapper}>
@@ -134,14 +134,13 @@ export default function NewCaseLocationScreen({ navigation, route }: Props) {
             style={styles.map}
             initialRegion={initialRegion}
             onLongPress={handleLongPress}
+            onPress={handleLongPress}
           >
-            {hasLocation && (
-              <Marker
-                coordinate={{ latitude: lat, longitude: lng }}
-                draggable
-                onDragEnd={handleDragEnd}
-              />
-            )}
+            <Marker
+              coordinate={{ latitude: lat, longitude: lng }}
+              draggable
+              onDragEnd={handleDragEnd}
+            />
           </MapView>
 
           {loadingGPS && (
@@ -154,7 +153,7 @@ export default function NewCaseLocationScreen({ navigation, route }: Props) {
           {!loadingGPS && (
             <View style={styles.instructionsBanner}>
               <Text style={styles.instructionsText}>
-                Toque e segure para posicionar o marcador ou use o botão abaixo para usar sua localização atual.
+                Toque no mapa para posicionar o marcador ou use o botão abaixo para usar sua localização atual.
               </Text>
             </View>
           )}
@@ -227,8 +226,11 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: borderRadius.lg,
     overflow: "hidden",
-    ...(shadows.medium as any),
-    boxShadow: shadows.medium,
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 3,
   },
 
   map: {

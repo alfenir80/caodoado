@@ -9,10 +9,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../navigation/AppNavigator";
 import { useAppStore } from "../store/AppStore";
-import { colors, typography, spacing, borderRadius, shadows, zIndex } from "./themes";
-import { CaseItem } from '../types/case';
+import { colors, typography, spacing, borderRadius, shadows } from "./themes";
 import { Button } from  "../components/UI";
-import { PreventRemoveProvider } from "@react-navigation/native";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NewCasePhoto">;
 

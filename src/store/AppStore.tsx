@@ -16,6 +16,7 @@ type State = {
   draft: NewCaseDraft;
   lastCreatedCaseID: string | null;
   loadingCases: boolean; // Indica se os casos estão sendo carregados do AsyncStorage
+  storageError: string | null;
 };
 
 type Action =
@@ -28,7 +29,8 @@ type Action =
   | { type: "draft/reset" }
   | { type: "cases/hydrate"; cases: CaseItem[] }
   | { type: "cases/add"; newCase: CaseItem }
-  | { type: "cases/setLoading"; loading: boolean };
+  | { type: "cases/setLoading"; loading: boolean }
+  | { type: "storage/setError"; message: string | null };
 
 const MAX_PHOTOS = 3;
 
@@ -48,7 +50,8 @@ const initialState: State = {
   cases: [],
   draft: initialDraft,
   lastCreatedCaseID: null,
-  loadingCases: false
+  loadingCases: true,
+  storageError: null,
 };
 
 function genID() {
@@ -88,6 +91,8 @@ function reducer(state: State, action: Action): State {
         lastCreatedCaseID: action.newCase.id };
     case "cases/setLoading":
       return { ...state, loadingCases: action.loading };
+    case "storage/setError":
+      return { ...state, storageError: action.message };
     default:
       return state;
   }
@@ -95,27 +100,47 @@ function reducer(state: State, action: Action): State {
 
 //Helper para salvar casos no AsyncStorage
 
-async function loadCases(): Promise<CaseItem[]> {
+function isValidCase(value: unknown): value is CaseItem {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Partial<CaseItem>;
+  return typeof item.id === "string"
+    && typeof item.status === "string"
+    && typeof item.situation === "string"
+    && typeof item.createdAtISO === "string"
+    && typeof item.location?.latitude === "number"
+    && typeof item.location.longitude === "number"
+    && typeof item.photosCount === "number"
+    && (!item.photoUris || (Array.isArray(item.photoUris) && item.photoUris.every(uri => typeof uri === "string")));
+}
+
+async function loadCases(): Promise<{ cases: CaseItem[]; error: string | null }> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    return raw != null ? (JSON.parse(raw) as CaseItem[]) : [];
+    if (raw == null) return { cases: [], error: null };
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.every(isValidCase)) {
+      return { cases: [], error: "Os dados locais estão incompatíveis com esta versão do aplicativo." };
+    }
+    return { cases: parsed, error: null };
   } catch (e) {
     console.error("Failed to load cases from AsyncStorage", e);
-    return [];
+    return {
+      cases: [],
+      error: "Não foi possível carregar os casos locais. Verifique o armazenamento do dispositivo.",
+    };
   }
 }
 
 async function saveCases(cases: CaseItem[]): Promise<void> {
-  try {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
-  } catch (e) {
-    console.error("Failed to save cases to AsyncStorage", e);
-  }
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(cases));
 }
 
 const AppStoreContext = createContext<{ 
   state: State; 
-  dispatch: React.Dispatch<Action> } | undefined>(undefined);
+  dispatch: React.Dispatch<Action>;
+  persistCase: (newCase: CaseItem) => Promise<void>;
+} | undefined>(undefined);
 
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
@@ -123,19 +148,33 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   // Na inicialização, carregar casos do AsyncStorage
   useEffect(() => {
     dispatch({ type: "cases/setLoading", loading: true });
-    loadCases().then(cases => {
+    loadCases().then(({ cases, error }) => {
       dispatch({ type: "cases/hydrate", cases });
+      dispatch({ type: "storage/setError", message: error });
     });
   }, []);
 
-  // Sempre que os casos mudarem, salvar no AsyncStorage
-  useEffect(() => {
-    if (!state.loadingCases) {
-      saveCases(state.cases);
+  const persistCase = async (newCase: CaseItem): Promise<void> => {
+    if (state.loadingCases) {
+      throw new Error("Os casos locais ainda estão sendo carregados.");
     }
-  }, [state.cases, state.loadingCases]);
 
-  const value = useMemo(() => ({ state, dispatch }), [state]);
+    const nextCases = [...state.cases, newCase];
+    try {
+      await saveCases(nextCases);
+      dispatch({ type: "cases/add", newCase });
+      dispatch({ type: "storage/setError", message: null });
+    } catch (error) {
+      console.error("Failed to save cases to AsyncStorage", error);
+      dispatch({
+        type: "storage/setError",
+        message: "Não foi possível salvar o caso no armazenamento local.",
+      });
+      throw error;
+    }
+  };
+
+  const value = useMemo(() => ({ state, dispatch, persistCase }), [state]);
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
 }
 

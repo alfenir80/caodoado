@@ -6,8 +6,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/AppNavigator";
 import { useAppStore } from "../store/AppStore";
 import { Badge  } from  "../components/UI";
-import { colors, typography, spacing, borderRadius, shadows, zIndex, STATUS_META } from "./themes";
-import { CaseItem, CaseStatus } from '../types/case';
+import { colors, typography, spacing, borderRadius, zIndex, STATUS_META } from "./themes";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Map">;
 
@@ -44,6 +43,28 @@ export const MapScreen: React.FC<Props> = ({ navigation }) => {
     })();
   }, []);
 
+  const handleMyLocation = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert("Permissão negada", "Não foi possível acessar sua localização atual.");
+        return;
+      }
+      const location = await Location.getCurrentPositionAsync({});
+      const userRegion = {
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+        latitudeDelta: 0.05,
+        longitudeDelta: 0.05,
+      };
+      setRegion(userRegion);
+      mapRef.current?.animateToRegion(userRegion, 1000);
+    } catch (error) {
+      console.error("Erro ao obter localização atual:", error);
+      Alert.alert("Localização indisponível", "Não foi possível obter sua posição atual.");
+    }
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.mapWrapper}>
@@ -57,7 +78,12 @@ export const MapScreen: React.FC<Props> = ({ navigation }) => {
 
         <MapView ref={mapRef} style={styles.map} initialRegion={region} showsUserLocation>
           {state.cases.map((caseItem) => {
-            const meta = STATUS_META[caseItem.status];                          // ← NOVO
+            const meta = STATUS_META[caseItem.status] ?? {
+              label: "Desconhecido",
+              color: colors.status.statusFechado,
+              surface: colors.status.statusFechadoSurface,
+              pinColor: colors.status.statusFechado,
+            };
             return (
               <Marker
                 key={caseItem.id}
@@ -84,21 +110,15 @@ export const MapScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       <View style={styles.legend}>
-        <View style={styles.legendRow}>
-          <View style={[styles.legendDot, { backgroundColor: STATUS_META.ABERTO.color }]} />
-          <Text style={styles.legendTxt}>Aberto</Text>
-        </View>
-        <View style={styles.legendRow}>
-          <View style={[styles.legendDot, { backgroundColor: STATUS_META.EM_ANDAMENTO.color }]} />
-          <Text style={styles.legendTxt}>Em andamento</Text>
-        </View>
-        <View style={styles.legendRow}>
-          <View style={[styles.legendDot, { backgroundColor: STATUS_META.RESOLVIDO.color }]} />
-          <Text style={styles.legendTxt}>Resolvido</Text>
-        </View>
+        {Object.entries(STATUS_META).map(([status, meta]) => (
+          <View key={status} style={styles.legendRow}>
+            <View style={[styles.legendDot, { backgroundColor: meta.color }]} />
+            <Text style={styles.legendTxt}>{meta.label}</Text>
+          </View>
+        ))}
       </View>
 
-      <Pressable style={styles.myLocationButton} onPress={() => mapRef.current?.animateToRegion(region, 1000)}>
+      <Pressable style={styles.myLocationButton} onPress={handleMyLocation}>
         <View style={styles.myLocationIcon} />
       </Pressable>
 
@@ -221,7 +241,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 40,
     borderRadius: 30,
-    shadowColor: shadows.medium,
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 6,

@@ -1,5 +1,5 @@
-import React from "react";
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import React, { useState } from "react";
+import { View, Text, StyleSheet, ScrollView, Image } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/AppNavigator";
@@ -39,7 +39,12 @@ export default function CaseDetailsScreen({ route }: Props) {
     label: "Desconhecido",
     color: colors.textSecondary,
     surface: colors.border,
+    pinColor: colors.status.statusFechado,
   };
+  const [failedPhotoUris, setFailedPhotoUris] = useState<string[]>([]);
+  const photoUris = item.photoUris?.filter(
+    (uri) => uri.trim().length > 0 && !failedPhotoUris.includes(uri)
+  ) ?? [];
 
   return (
     <ScrollView style={styles.scroll}>
@@ -76,7 +81,7 @@ export default function CaseDetailsScreen({ route }: Props) {
                 longitude: item.location.longitude,
               }}
               title={item.situation}
-              pinColor={STATUS_META[item.status].color}
+              pinColor={statusMeta.pinColor}
             />
           </MapView>
         </View>
@@ -90,6 +95,26 @@ export default function CaseDetailsScreen({ route }: Props) {
             {item.photosCount} {item.photosCount === 1 ? "foto" : "fotos"}
           </Text>
         </View>
+
+        {photoUris.length > 0 ? (
+          <View style={styles.photoGrid}>
+            {photoUris.map((uri) => (
+              <Image
+                key={uri}
+                source={{ uri }}
+                style={styles.photo}
+                resizeMode="cover"
+                onError={() => {
+                  setFailedPhotoUris((current) =>
+                    current.includes(uri) ? current : [...current, uri]
+                  );
+                }}
+              />
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.emptyPhotosText}>Nenhuma foto disponível para este caso.</Text>
+        )}
 
         {item.notes && (
           <View style={styles.infoRow}>
@@ -159,18 +184,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   
-  badge: {
-    alignSelf: "flex-start",
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: borderRadius.full,
-  },
-  
-  badgeText: {
-    fontWeight: typography.fontWeight.black,
-    fontSize: typography.fontSize.small,
-  },
-
   id: {
     fontSize: typography.fontSize.small,
     fontWeight: typography.fontWeight.bold,
@@ -234,6 +247,24 @@ const styles = StyleSheet.create({
     flex: 2,
     fontWeight: typography.fontWeight.semibold,
     textAlign: "right",
+  },
+
+  photoGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+
+  photo: {
+    width: 110,
+    height: 110,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.borderLight,
+  },
+
+  emptyPhotosText: {
+    fontSize: typography.fontSize.small,
+    color: colors.textMuted,
   },
 
   updateRow: {

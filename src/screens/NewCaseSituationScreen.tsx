@@ -1,15 +1,15 @@
-import React, {  useState } from "react";
-import { View, Text, StyleSheet, Pressable, TextInput,
-    Alert, ScrollView, 
+import React, { useState } from "react";
+import { View, Text, StyleSheet, Pressable,
+    Alert, ScrollView,
     } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { File, Directory, Paths} from "expo-file-system/next";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../navigation/AppNavigator";
 import { useAppStore } from "../store/AppStore";
-import { colors, typography, spacing, borderRadius, shadows, zIndex } from "./themes";
-import { CaseItem, CaseStatus } from '../types/case';
-import { Badge, Button, StyledInput  } from  "../components/UI";
+import { colors, typography, spacing, borderRadius } from "./themes";
+import { CaseItem } from '../types/case';
+import { Button, StyledInput } from  "../components/UI";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NewCaseSituation">;
 
@@ -49,7 +49,7 @@ async function copyPhotoToPermanentStorage(
 }
 
 export default function NewCaseSituationScreen({ navigation, route }: Props) {
-  const { state, dispatch } = useAppStore();
+  const { state, dispatch, persistCase } = useAppStore();
   const [submitting, setSubmitting] = useState(false);
   const selected = state.draft.situation;
   const notes = state.draft.notes;
@@ -84,7 +84,7 @@ export default function NewCaseSituationScreen({ navigation, route }: Props) {
         photosCount: permanentPhotoUris.length,
       };
 
-      dispatch({ type: "cases/add", newCase });
+      await persistCase(newCase);
       // Limpa o rascunho
       dispatch({ type: "draft/reset" });
 
@@ -221,12 +221,6 @@ const styles = StyleSheet.create({
     textAlign: "center",  
   },
 
-  optionText : {
-    fontSize: typography.fontSize.base,
-    fontWeight: typography.fontWeight.bold,
-    color: colors.textPrimary,
-  },
-
   optionLabel: {
     fontSize: typography.fontSize.base,
     fontWeight: typography.fontWeight.bold,
@@ -241,31 +235,6 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize.xs,
     color: colors.textMuted,
     marginTop: spacing.xs,
-    lineHeight: 16,
-  },
-
-  check: {
-    borderWidth: 2,
-    borderColor: colors.border,
-    top: 8,
-    right: 8,
-    backgroundColor: colors.primary,
-    width: 24,
-    height: 24,
-    borderRadius: borderRadius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  checkSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-
-  checkMark: {
-    color: colors.white,
-    fontSize: typography.fontSize.small,
-    fontWeight: typography.fontWeight.bold,
     lineHeight: 16,
   },
 
